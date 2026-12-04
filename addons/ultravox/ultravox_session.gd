@@ -130,13 +130,14 @@ const _MAX_DATA_CHANNEL_MESSAGE_BYTES := 1024
 @export var agent_audio_player: Node
 ## The bus for agent audio when [member agent_audio_player] is unset.
 @export var agent_audio_bus: StringName = &"Master"
-## Removes the agent's voice (and other game audio) from the user's mic signal. Requires a
-## godot-livekit build providing LiveKitAudioProcessingModule; without it, players should wear
-## headphones.
+## Removes the agent's voice (and other game audio) from the user's mic signal. Requires
+## godot-livekit v0.4.0 or later; without it, players should wear headphones. In web exports, the
+## browser applies its own echo cancellation, noise suppression and gain control to the
+## microphone instead, whatever these three are set to.
 @export var echo_cancellation := true
-## Reduces background noise in the user's mic signal. Requires LiveKitAudioProcessingModule.
+## Reduces background noise in the user's mic signal. Requires godot-livekit v0.4.0 or later.
 @export var noise_suppression := true
-## Normalizes the user's mic volume. Requires LiveKitAudioProcessingModule.
+## Normalizes the user's mic volume. Requires godot-livekit v0.4.0 or later.
 @export var auto_gain_control := true
 ## The stream providing the user's audio. Defaults to an [AudioStreamMicrophone], which requires
 ## the audio/driver/enable_input project setting. Takes effect at the next [method join_call].

@@ -4,7 +4,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-GODOT_LIVEKIT_VERSION="${GODOT_LIVEKIT_VERSION:-v0.3.3}"
+GODOT_LIVEKIT_VERSION="${GODOT_LIVEKIT_VERSION:-v0.4.0}"
 GUT_VERSION="${GUT_VERSION:-9.5.0}"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT

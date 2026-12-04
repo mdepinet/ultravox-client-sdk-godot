@@ -34,3 +34,39 @@ jobs:
         env:
           ULTRAVOX_API_KEY: ${{ secrets.ULTRAVOX_API_KEY }}
         run: scripts/test.sh
+
+  web:
+    name: Test on the web (Godot ${{ matrix.godot-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        godot-version: ["4.5.2", "4.7.2"]
+    env:
+      GODOT_VERSION: ${{ matrix.godot-version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Godot's web export templates
+        id: cache-templates
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/export_templates
+          key: godot-${{ matrix.godot-version }}-web-templates
+      - name: Install Godot and its web export templates
+        run: |
+          curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip -d "$RUNNER_TEMP"
+          echo "GODOT=$RUNNER_TEMP/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
+          if [[ "${{ steps.cache-templates.outputs.cache-hit }}" != "true" ]]; then
+            curl -fsSL -o templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+            templates=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+            mkdir -p "$templates"
+            unzip -q -j templates.tpz 'templates/web_*' 'templates/version.txt' -d "$templates"
+          fi
+      - name: Install dependencies
+        run: scripts/setup.sh
+      - name: Run tests
+        # Skipped unless the repository provides this secret.
+        env:
+          ULTRAVOX_API_KEY: ${{ secrets.ULTRAVOX_API_KEY }}
+        run: scripts/test_web.sh

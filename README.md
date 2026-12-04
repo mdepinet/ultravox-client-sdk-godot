@@ -12,15 +12,14 @@ WebRTC transport Ultravox calls use.
 
 | Platform | Status |
 | --- | --- |
-| Linux (x86_64), Windows (x86_64), macOS (arm64, x86_64) | Supported (Linux is tested). On Linux, godot-livekit's release build requires PipeWire, Wayland, and X11 client libraries. |
-| Android (arm64) | godot-livekit ships Android binaries, so this may work, but it hasn't been tested. |
-| Web | Coming soon. Web support for godot-livekit is in review, and this SDK will follow. |
-| iOS | Not supported. godot-livekit doesn't support it yet. |
+| Linux (x86_64), Windows (x86_64), macOS (arm64, x86_64) | Supported (Linux is tested). godot-livekit's release builds need macOS 12.3 or later, and on Linux, glibc 2.38 or later (e.g. Ubuntu 24.04) and PipeWire, Wayland, and X11 client libraries. |
+| Web | Supported (tested in Chrome). See [Web exports](#web-exports). |
+| Android (arm64, x86_64), iOS (arm64) | godot-livekit supports these as of v0.4.0, so this SDK should work, but it hasn't been tested on them yet. See godot-livekit's [Android and iOS](https://github.com/NodotProject/godot-livekit#android-and-ios) setup. |
 
 ## Installation
 
-1. Install godot-livekit: in the Godot editor's **AssetLib** tab, search for **Godot LiveKit**
-   and install it. (Alternatively, download `godot-livekit-release.zip` from its
+1. Install godot-livekit (v0.4.0 or later): in the Godot editor's **AssetLib** tab, search for
+   **Godot LiveKit** and install it. (Alternatively, download `godot-livekit-release.zip` from its
    [releases](https://github.com/NodotProject/godot-livekit/releases) and copy its
    `addons/godot-livekit` folder into your project's `addons/` folder.)
 2. Copy this repository's `addons/ultravox` folder into your project's `addons/` folder. (It isn't
@@ -35,11 +34,21 @@ macOS > Privacy > Microphone Usage Description**.
 
 ### Echo cancellation
 
-At v0.3.3, godot-livekit does not support echo cancellation, so the agent may hear and respond to
-its own audio (and other game audio) unless the player is using headphones. Build godot-livekit
-from its `main` branch if you need echo cancellation. This SDK will add it automatically when
-available. (Building from `main` will also fix a possible game crash caused by LiveKit reporting
-an error while capturing microphone audio.)
+The SDK removes the agent's voice, and any other game audio, from the player's microphone, so the
+agent doesn't hear and respond to itself when the player isn't using headphones. This needs
+godot-livekit v0.4.0 or later. With older versions, the SDK warns that it's unavailable. In web
+exports, the browser does this instead.
+
+### Web exports
+
+- In the Web export preset, enable **Extensions Support** and leave **Thread Support** off, as
+  godot-livekit's web build requires.
+- Browsers only allow microphone access on pages served over HTTPS (or from `localhost`), and ask
+  the player for permission when a call starts.
+- Browsers don't start a page's audio until the player has clicked or pressed a key on it, so
+  start calls after that, e.g. from a Join button. Until then, a call has no audio.
+- The browser applies its own echo cancellation, noise suppression, and gain control to the
+  microphone, whatever the session's settings for these are.
 
 ## Quick start
 
@@ -152,7 +161,8 @@ These are set on the `UltravoxSession` node, most of them in the Inspector:
 - `additional_messages`: extra data message types to receive (e.g. `["debug"]`).
 - `agent_audio_player` and `agent_audio_bus`: see above.
 - `echo_cancellation`, `noise_suppression`, `auto_gain_control`: WebRTC audio processing for
-  the mic (all on by default; each requires `LiveKitAudioProcessingModule`).
+  the mic (all on by default; each requires godot-livekit v0.4.0 or later, and the browser
+  handles them in web exports).
 - `mic_stream`: the `AudioStream` that provides the user's audio. Defaults to an
   `AudioStreamMicrophone`. Set it to another stream to feed the call recorded or generated audio.
 
@@ -171,11 +181,15 @@ parameter, the agent can recolor the scene.
 ## Development
 
 ```shell
-scripts/setup.sh   # installs godot-livekit and GUT into addons/
-scripts/test.sh    # runs all tests headlessly (set GODOT to your Godot binary if it isn't `godot`)
+scripts/setup.sh      # installs godot-livekit and GUT into addons/
+scripts/test.sh       # runs all tests headlessly (set GODOT to your Godot binary if it isn't `godot`)
+scripts/test_web.sh   # runs the integration tests in a web export, in headless Chrome
 ```
 
 Unit tests run against an in-memory room backend and a local websocket server. Integration tests
 (`test/integration`) make real calls. They run only when `ULTRAVOX_API_KEY` is set, which can
-come from a `.env` file at the repo root, and they cost a few cents per run. The echo
-cancellation test also needs a godot-livekit build with `LiveKitAudioProcessingModule`.
+come from a `.env` file at the repo root, and they cost a few cents per run.
+
+`scripts/test_web.sh` needs Godot's web export templates, `google-chrome`, and `python3`. It only
+runs the integration tests, since the unit tests' local websocket server isn't available on the
+web.

@@ -40,9 +40,11 @@ func after_each() -> void:
 func _create_call(config: Dictionary) -> String:
 	config.merge({"maxDuration": "60s", "recordingEnabled": false})
 	var http: HTTPRequest = add_child_autofree(HTTPRequest.new())
+	# Browsers may only send the API key in this header, which Ultravox allows for testing.
+	var key_header := "X-Unsafe-API-Key" if OS.has_feature("web") else "X-API-Key"
 	http.request(
 		_API_URL,
-		["X-API-Key: " + OS.get_environment("ULTRAVOX_API_KEY"), "Content-Type: application/json"],
+		["%s: %s" % [key_header, OS.get_environment("ULTRAVOX_API_KEY")], "Content-Type: application/json"],
 		HTTPClient.METHOD_POST,
 		JSON.stringify(config),
 	)
@@ -77,7 +79,7 @@ func test_text_round_trip_plays_agent_audio() -> void:
 
 
 func test_mic_audio_reaches_agent() -> void:
-	var question := AudioStreamWAV.load_from_file("res://test/fixtures/capital_of_france.wav")
+	var question: AudioStreamWAV = load("res://test/fixtures/capital_of_france.wav").duplicate()
 	# Repeated so a slow start (e.g. on a busy CI runner) can't clip the only copy of the question.
 	question.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	question.loop_end = int(question.get_length() * question.mix_rate)
@@ -130,12 +132,22 @@ func test_client_tool_round_trip() -> void:
 
 func test_echo_cancellation_keeps_agent_from_hearing_itself() -> void:
 	if not ClassDB.class_exists(&"LiveKitAudioProcessingModule"):
-		pending("the installed godot-livekit lacks LiveKitAudioProcessingModule")
+		if OS.has_feature("web"):
+			pending("browsers apply their own echo cancellation to the microphone")
+		else:
+			pending("the installed godot-livekit lacks LiveKitAudioProcessingModule")
 		return
 	var echo: AcousticEcho = add_child_autofree(AcousticEcho.new(session))
 	session.mic_stream = echo.mic_stream
 	var join_url := await _create_call({
-		"systemPrompt": "Start the call by telling the user a four sentence story about a dragon.",
+		"systemPrompt": "You are a storyteller.",
+		# Fixed text, since agents sometimes ignored a prompt to tell a story.
+		"firstSpeakerSettings": {"agent": {"text": (
+			"Once upon a time, a dragon lived on a mountain above a quiet village. Every winter, "
+			+ "it flew down to warm the villagers' fields with its fiery breath. One year, a young "
+			+ "shepherd climbed the mountain to thank it. The dragon was so pleased that it gave "
+			+ "her a golden scale."
+		)}},
 	})
 	session.join_call(join_url)
 	await wait_until(func() -> bool: return "dragon" in _final_agent_text(), _TIMEOUT)
@@ -144,4 +156,4 @@ func test_echo_cancellation_keeps_agent_from_hearing_itself() -> void:
 	var user_texts := session.transcripts.filter(
 		func(t: UltravoxTranscript) -> bool: return t.speaker == UltravoxTranscript.Role.USER
 	).map(func(t: UltravoxTranscript) -> String: return t.text)
-	assert_eq([user_texts, "dragon" in _final_agent_text()], [[], true])
+	assert_eq([user_texts, "dragon" in _final_agent_text()], [[], true], str(session.transcripts))
