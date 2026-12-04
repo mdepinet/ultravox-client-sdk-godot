@@ -57,12 +57,16 @@ if [[ -f export_presets.cfg ]]; then
   cp export_presets.cfg "$work_dir/export_presets.cfg"
 fi
 wrote_presets=true
+# The web_test feature makes the test runner the main scene (see project.godot), since Godot 4.7's
+# web builds refuse a scene passed as an argument. GUT finds tests by path, so scripts are exported
+# as text (script_export_mode=0) rather than tokenized.
 cat > export_presets.cfg <<'EOF'
 [preset.0]
 
 name="Web Test"
 platform="Web"
 runnable=true
+custom_features="web_test"
 export_filter="all_resources"
 include_filter="*.json,*.txt"
 exclude_filter="build/*"
@@ -89,10 +93,6 @@ if ! "$GODOT" --headless --export-release "Web Test" "$EXPORT_DIR/index.html" >"
   echo "The web export failed. Are Godot's web export templates installed?"
   exit 1
 fi
-# GUT finds tests by path, so scripts are exported as text (script_export_mode=0) rather than
-# tokenized. Godot runs a scene passed as an argument instead of the main scene.
-sed -i.bak 's|"args":\[\]|"args":["res://test/web/web_runner.tscn"]|' "$EXPORT_DIR/index.html"
-rm -f "$EXPORT_DIR/index.html.bak"
 
 query="$(python3 -c 'import os, urllib.parse; print(urllib.parse.urlencode({"dir": "res://test/integration", "ULTRAVOX_API_KEY": os.environ["ULTRAVOX_API_KEY"]}))')"
 python3 -m http.server "$PORT" --bind 127.0.0.1 --directory "$EXPORT_DIR" >/dev/null 2>&1 &
