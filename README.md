@@ -193,3 +193,14 @@ come from a `.env` file at the repo root, and they cost a few cents per run.
 `scripts/test_web.sh` needs Godot's web export templates, `google-chrome`, and `python3`. It only
 runs the integration tests, since the unit tests' local websocket server isn't available on the
 web.
+
+### Releasing
+
+1. Update the version in `addons/ultravox/plugin.cfg` and `UltravoxSession.SDK_VERSION` (a unit
+   test checks they match), and merge that to `main`.
+2. Tag the merge commit with the version and push the tag, e.g. `git tag v0.1.1 && git push origin v0.1.1`.
+
+The release workflow checks the tag matches `plugin.cfg`, runs the tests, publishes a GitHub
+release, and submits the new version to the Asset Library, where moderators review it. Submitting
+needs the repository variables `ASSET_LIBRARY_ASSET_ID` and `ASSET_LIBRARY_USERNAME` and the
+secret `ASSET_LIBRARY_PASSWORD`; without the asset ID, that step is skipped.
