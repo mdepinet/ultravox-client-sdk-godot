@@ -325,6 +325,14 @@ func test_sdk_version_matches_plugin_cfg() -> void:
 	assert_eq(plugin.get_value("plugin", "version", ""), UltravoxSession.SDK_VERSION)
 
 
+func test_addon_license_matches_repo_license() -> void:
+	# The addon has its own copy, since the Asset Library's archive leaves out the repo's (and
+	# a symlink in the archive would point at nothing).
+	var repo_license := FileAccess.get_file_as_string("res://LICENSE")
+	assert_ne(repo_license, "")
+	assert_eq(FileAccess.get_file_as_string("res://addons/ultravox/LICENSE"), repo_license)
+
+
 func test_audio_levels_are_zero_outside_calls() -> void:
 	backend.mic_level = 0.5
 	backend.agent_level = 0.25
