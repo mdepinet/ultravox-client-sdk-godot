@@ -35,10 +35,20 @@ func _process(_delta: float) -> void:
 	var echo := _capture.get_buffer(_capture.get_frames_available())
 	if _playback == null:
 		# The session plays mic_stream on an internal player once its call connects.
-		for child in _session.get_children(true):
-			if child is AudioStreamPlayer and child.stream == mic_stream and child.playing:
-				_playback = child.get_stream_playback()
+		var player := _find_mic_player(_session)
+		if player:
+			_playback = player.get_stream_playback()
 		return
 	for i in echo.size():
 		echo[i] *= _ECHO_GAIN
 	_playback.push_buffer(echo)
+
+
+func _find_mic_player(node: Node) -> AudioStreamPlayer:
+	for child in node.get_children(true):
+		if child is AudioStreamPlayer and child.stream == mic_stream and child.playing:
+			return child
+		var player := _find_mic_player(child)
+		if player:
+			return player
+	return null

@@ -6,8 +6,9 @@ extends UltravoxRoomBackend
 ## Microphone audio is captured from a muted audio bus, optionally passed through WebRTC's audio
 ## processing (echo cancellation, noise suppression and gain control, when the installed
 ## godot-livekit build provides LiveKitAudioProcessingModule), and published to the call from a
-## dedicated audio thread. Agent audio plays through an [AudioStreamGenerator] on the session's
-## agent audio player.
+## dedicated audio thread (or from [method poll] in builds without threads, such as most web
+## exports). Agent audio plays through an [AudioStreamGenerator] on the session's agent audio
+## player.
 
 ## The sample rate audio is exchanged with LiveKit at.
 const _SAMPLE_RATE := 48000
@@ -54,6 +55,7 @@ var _agent_stream: Object
 var _agent_player: Node
 var _owns_agent_player := false
 var _agent_player_original_bus := &""
+var _agent_player_original_playback_type := AudioServer.PLAYBACK_TYPE_DEFAULT
 var _agent_bus_name := ""
 var _agent_playback: AudioStreamGeneratorPlayback
 
@@ -102,8 +104,12 @@ func disconnect_room() -> void:
 
 
 func poll() -> void:
-	if _connected:
-		_pump_agent_audio()
+	if not _connected:
+		return
+	if _mic_capture and not _audio_thread:
+		_pump_reference()
+		_pump_mic()
+	_pump_agent_audio()
 
 
 func is_reconnecting() -> bool:
@@ -218,9 +224,16 @@ func _setup_mic() -> void:
 	_mic_player.name = "UltravoxMicPlayer"
 	_mic_player.stream = mic_stream
 	_mic_player.bus = _mic_bus_name
+	# Web exports default to sample playback, which skips the bus's capture effect.
+	_mic_player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	_node_parent.add_child(_mic_player)
 	_mic_player.play()
 
+	if not OS.has_feature("threads"):
+		# e.g. web exports, where poll() pumps audio instead. godot-livekit's web build publishes
+		# asynchronously and has no audio processing to block on.
+		_publish_mic_track(_room.get_local_participant())
+		return
 	# Publishing the track and audio processing both block for long enough (tens of ms up front,
 	# then several ms per second of audio) to otherwise cause frame hitches.
 	_audio_thread_running = true
@@ -238,7 +251,9 @@ func _setup_audio_processing() -> void:
 	if not options.values().has(true):
 		return
 	if not ClassDB.class_exists(&"LiveKitAudioProcessingModule"):
-		if not _warned_missing_apm:
+		# godot-livekit's web build leaves it out, since browsers process microphone audio
+		# themselves.
+		if not _warned_missing_apm and not OS.has_feature("web"):
 			_warned_missing_apm = true
 			push_warning(
 				"Ultravox: the installed godot-livekit lacks LiveKitAudioProcessingModule, so echo "
@@ -289,14 +304,18 @@ func _teardown_mic() -> void:
 
 
 func _run_audio_thread(local_participant: Object) -> void:
-	local_participant.publish_track(
-		_local_track,
-		{"source": ClassDB.class_get_integer_constant(&"LiveKitTrack", &"SOURCE_MICROPHONE")},
-	)
+	_publish_mic_track(local_participant)
 	while _audio_thread_running:
 		_pump_reference()
 		_pump_mic()
 		OS.delay_usec(_AUDIO_THREAD_INTERVAL_USEC)
+
+
+func _publish_mic_track(local_participant: Object) -> void:
+	local_participant.publish_track(
+		_local_track,
+		{"source": ClassDB.class_get_integer_constant(&"LiveKitTrack", &"SOURCE_MICROPHONE")},
+	)
 
 
 func _pump_reference() -> void:
@@ -370,6 +389,9 @@ func _setup_agent_player() -> void:
 	var bus_idx := _add_bus(_agent_bus_name)
 	AudioServer.set_bus_send(bus_idx, _agent_player_original_bus)
 	player.bus = _agent_bus_name
+	_agent_player_original_playback_type = player.playback_type
+	# Web exports default to sample playback, which generator streams don't support.
+	player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	_start_agent_playback(_SAMPLE_RATE)
 
 
@@ -392,6 +414,7 @@ func _teardown_agent_player() -> void:
 		else:
 			_agent_player.stream = null
 			_agent_player.bus = _agent_player_original_bus
+			_agent_player.playback_type = _agent_player_original_playback_type
 	_agent_player = null
 	_agent_playback = null
 	if _agent_bus_name:
