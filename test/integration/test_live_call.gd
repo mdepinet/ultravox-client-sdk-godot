@@ -13,7 +13,8 @@ var _original_treat_engine_errors_as: int
 
 func should_skip_script():
 	# A missing godot-livekit fails the tests instead, since it likely means a broken setup.
-	if not OS.get_environment("ULTRAVOX_API_KEY"):
+	# (scripts/test_web.sh only runs the web tests when it has a key.)
+	if not OS.has_feature("web") and not OS.get_environment("ULTRAVOX_API_KEY"):
 		return "ULTRAVOX_API_KEY is not set"
 	return false
 
@@ -40,14 +41,14 @@ func after_each() -> void:
 func _create_call(config: Dictionary) -> String:
 	config.merge({"maxDuration": "60s", "recordingEnabled": false})
 	var http: HTTPRequest = add_child_autofree(HTTPRequest.new())
-	# Browsers may only send the API key in this header, which Ultravox allows for testing.
-	var key_header := "X-Unsafe-API-Key" if OS.has_feature("web") else "X-API-Key"
-	http.request(
-		_API_URL,
-		["%s: %s" % [key_header, OS.get_environment("ULTRAVOX_API_KEY")], "Content-Type: application/json"],
-		HTTPClient.METHOD_POST,
-		JSON.stringify(config),
-	)
+	var url := _API_URL
+	var headers: PackedStringArray = ["Content-Type: application/json"]
+	if OS.has_feature("web"):
+		# scripts/test_web.sh's server adds the API key, so the browser never has it.
+		url = str(JavaScriptBridge.eval("location.origin")) + "/api/calls"
+	else:
+		headers.append("X-API-Key: " + OS.get_environment("ULTRAVOX_API_KEY"))
+	http.request(url, headers, HTTPClient.METHOD_POST, JSON.stringify(config))
 	var response: Array = await http.request_completed
 	assert_eq(response[1], 201, "call creation failed: %s" % response[3].get_string_from_utf8())
 	return JSON.parse_string(response[3].get_string_from_utf8()).get("joinUrl", "")
@@ -153,7 +154,13 @@ func test_echo_cancellation_keeps_agent_from_hearing_itself() -> void:
 	await wait_until(func() -> bool: return "dragon" in _final_agent_text(), _TIMEOUT)
 	# Give any echoed speech time to be transcribed.
 	await wait_seconds(3)
-	var user_texts := session.transcripts.filter(
-		func(t: UltravoxTranscript) -> bool: return t.speaker == UltravoxTranscript.Role.USER
+	# Echo cancellation leaves faint residue, which speech recognition occasionally turns into a
+	# stray word (e.g. "Да."), so only the story's own words show the agent hearing itself.
+	var story_words := ["dragon", "mountain", "village", "winter", "fields", "shepherd", "golden"]
+	var echoed_texts := session.transcripts.filter(
+		func(t: UltravoxTranscript) -> bool:
+			return t.speaker == UltravoxTranscript.Role.USER and story_words.any(
+				func(word: String) -> bool: return word in t.text.to_lower()
+			)
 	).map(func(t: UltravoxTranscript) -> String: return t.text)
-	assert_eq([user_texts, "dragon" in _final_agent_text()], [[], true], str(session.transcripts))
+	assert_eq([echoed_texts, "dragon" in _final_agent_text()], [[], true], str(session.transcripts))

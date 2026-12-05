@@ -1,14 +1,13 @@
 extends Node
-## Runs GUT inside a web export, where there's no command line or environment. The page URL
-## provides the test directory (`?dir=res://test/integration`) and ULTRAVOX_API_KEY. Prints
-## `GUT_WEB_RESULT tests=N failing=N pending=N` when done, for scripts/test_web.sh to parse.
+## Runs GUT inside a web export, where there's no command line. The page URL provides the test
+## directory (`?dir=res://test/integration`). Prints `GUT_WEB_RESULT tests=N failing=N pending=N`
+## when done, for scripts/test_web.sh to parse.
 
 const GutConfig := preload("res://addons/gut/gut_config.gd")
 const GutRunner := preload("res://addons/gut/gui/GutRunner.tscn")
 
 
 func _ready() -> void:
-	OS.set_environment("ULTRAVOX_API_KEY", _url_param("ULTRAVOX_API_KEY"))
 	var config := GutConfig.new()
 	config.options.dirs = [_url_param("dir")]
 	config.options.include_subdirs = true

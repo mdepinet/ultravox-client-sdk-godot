@@ -94,8 +94,8 @@ if ! "$GODOT" --headless --export-release "Web Test" "$EXPORT_DIR/index.html" >"
   exit 1
 fi
 
-query="$(python3 -c 'import os, urllib.parse; print(urllib.parse.urlencode({"dir": "res://test/integration", "ULTRAVOX_API_KEY": os.environ["ULTRAVOX_API_KEY"]}))')"
-python3 -m http.server "$PORT" --bind 127.0.0.1 --directory "$EXPORT_DIR" >/dev/null 2>&1 &
+# The server creates the tests' calls, so the API key never reaches the browser.
+python3 scripts/web_test_server.py "$PORT" "$EXPORT_DIR" >/dev/null 2>&1 &
 server_pid=$!
 sleep 1
 
@@ -106,7 +106,7 @@ log_file="$work_dir/chrome.log"
 env -u DISPLAY -u WAYLAND_DISPLAY "$CHROME" --headless=new --no-sandbox --user-data-dir="$work_dir/profile" \
   --enable-logging=stderr --v=0 --ozone-platform=headless --use-angle=swiftshader --enable-unsafe-swiftshader \
   --autoplay-policy=no-user-gesture-required --use-fake-ui-for-media-stream --use-fake-device-for-media-stream \
-  "http://127.0.0.1:$PORT/index.html?$query" >"$log_file" 2>&1 &
+  "http://127.0.0.1:$PORT/index.html?dir=res://test/integration" >"$log_file" 2>&1 &
 chrome_pid=$!
 
 deadline=$((SECONDS + TIMEOUT_SEC))
@@ -118,7 +118,7 @@ while ((SECONDS < deadline)); do
   sleep 1
 done
 
-# The page's console output (GUT's report), without Chrome's own logging or source URLs.
+# The page's console output (GUT's report), without Chrome's own logging.
 grep -a 'CONSOLE' "$log_file" | sed -E 's/^.*CONSOLE[^]]*\] "//; s/", source: .*$//' || true
 
 if [[ -z "$result" ]]; then
