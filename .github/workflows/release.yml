@@ -1,7 +1,7 @@
 name: Release
 
 # Push a tag matching the addon's version (e.g. v0.1.1 for version="0.1.1" in plugin.cfg) to
-# publish a GitHub release and submit the new version to the Godot Asset Library.
+# publish a GitHub release.
 on:
   push:
     tags: ["v*.*.*"]
@@ -35,17 +35,3 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "$GITHUB_REF_NAME"
-
-  asset-library:
-    name: Submit the version to the Asset Library
-    needs: release
-    runs-on: ubuntu-latest
-    # The listing's ID is set as a repository variable once the Asset Library has accepted it.
-    if: vars.ASSET_LIBRARY_ASSET_ID != ''
-    steps:
-      - uses: actions/checkout@v4
-      - env:
-          ASSET_ID: ${{ vars.ASSET_LIBRARY_ASSET_ID }}
-          ASSET_LIBRARY_USERNAME: ${{ vars.ASSET_LIBRARY_USERNAME }}
-          ASSET_LIBRARY_PASSWORD: ${{ secrets.ASSET_LIBRARY_PASSWORD }}
-        run: python3 scripts/update_asset_library.py "$ASSET_ID" "${GITHUB_REF_NAME#v}" "$GITHUB_SHA"

@@ -199,8 +199,7 @@ web.
 1. Update the version in `addons/ultravox/plugin.cfg` and `UltravoxSession.SDK_VERSION` (a unit
    test checks they match), and merge that to `main`.
 2. Tag the merge commit with the version and push the tag, e.g. `git tag v0.1.1 && git push origin v0.1.1`.
-
-The release workflow checks the tag matches `plugin.cfg`, runs the tests, publishes a GitHub
-release, and submits the new version to the Asset Library, where moderators review it. Submitting
-needs the repository variables `ASSET_LIBRARY_ASSET_ID` and `ASSET_LIBRARY_USERNAME` and the
-secret `ASSET_LIBRARY_PASSWORD`; without the asset ID, that step is skipped.
+   The release workflow checks the tag matches `plugin.cfg`, runs the tests, and publishes a
+   GitHub release.
+3. Once the release is published, edit the Asset Library listing: set its version to the new
+   version and its download commit to the tagged commit, then submit the edit for review.
