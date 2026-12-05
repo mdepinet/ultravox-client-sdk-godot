@@ -1,0 +1,10 @@
+# The Asset Library installs from GitHub's archive of the repo, which should only hold the addon.
+/.github export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/example export-ignore
+/LICENSE export-ignore
+/project.godot export-ignore
+/README.md export-ignore
+/scripts export-ignore
+/test export-ignore
