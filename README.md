@@ -4,6 +4,8 @@ This is an unofficial Godot client library for [Ultravox](https://ultravox.ai). 
 with Godot 4.5+ hold real-time voice conversations with Ultravox agents. For example, an NPC can
 talk with the player, with its voice playing from the NPC's position in the world.
 
+[![Godot Asset Library](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fgodotengine.org%2Fasset-library%2Fapi%2Fasset%2F5650&query=%24.version_string&prefix=v&label=Godot%20Asset%20Library&color=orange)](https://godotengine.org/asset-library/asset/5650)
+
 The SDK is a pure GDScript addon built on the
 [godot-livekit](https://github.com/NodotProject/godot-livekit) GDExtension, which provides the
 WebRTC transport Ultravox calls use.
@@ -22,8 +24,8 @@ WebRTC transport Ultravox calls use.
    **Godot LiveKit** and install it. (Alternatively, download `godot-livekit-release.zip` from its
    [releases](https://github.com/NodotProject/godot-livekit/releases) and copy its
    `addons/godot-livekit` folder into your project's `addons/` folder.)
-2. Copy this repository's `addons/ultravox` folder into your project's `addons/` folder. (It isn't
-   in the Asset Library yet.)
+2. Install this SDK the same way: search the **AssetLib** tab for **Ultravox SDK**. (Alternatively,
+   copy this repository's `addons/ultravox` folder into your project's `addons/` folder.)
 3. Enable **Project Settings > Audio > Driver > Enable Input** so calls can use the microphone.
 4. Optionally enable the Ultravox plugin (**Project > Project Settings > Plugins**). The plugin
    only warns about missing setup; the SDK works without it.
@@ -201,5 +203,6 @@ web.
 2. Tag the merge commit with the version and push the tag, e.g. `git tag v0.1.1 && git push origin v0.1.1`.
    The release workflow checks the tag matches `plugin.cfg`, runs the tests, and publishes a
    GitHub release.
-3. Once the release is published, edit the Asset Library listing: set its version to the new
-   version and its download commit to the tagged commit, then submit the edit for review.
+3. Once the release is published, edit the
+   [Asset Library listing](https://godotengine.org/asset-library/asset/5650): set its version to
+   the new version and its download commit to the tagged commit, then submit the edit for review.
